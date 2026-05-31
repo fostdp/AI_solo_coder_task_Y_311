@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>古代水车灌溉模拟</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; min-height: 100vh; padding: 20px; }
+        .container { max-width: 1600px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 20px; font-size: 2.2em; text-shadow: 0 0 20px rgba(100, 200, 255, 0.5); }
+        .main-content { display: grid; grid-template-columns: 1fr 400px; gap: 20px; }
+        .canvas-container { background: rgba(0, 0, 0, 0.3); border-radius: 15px; padding: 20px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); }
+        canvas#simulationCanvas { display: block; border-radius: 10px; }
+        .control-panel { background: rgba(0, 0, 0, 0.3); border-radius: 15px; padding: 25px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); max-height: calc(100vh - 120px); overflow-y: auto; }
+        .control-group { margin-bottom: 20px; }
+        .control-group label { display: block; margin-bottom: 8px; font-size: 1.05em; color: #64d8ff; }
+        .control-group input[type="range"] { width: 100%; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #2d3748, #4a5568); outline: none; -webkit-appearance: none; }
+        .control-group input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #64d8ff, #4299e1); cursor: pointer; box-shadow: 0 0 15px rgba(100, 216, 255, 0.5); }
+        .value-display { text-align: right; font-size: 1.2em; font-weight: bold; color: #ffd700; margin-top: 5px; }
+        .stats-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+        .stat-card { background: linear-gradient(135deg, rgba(100, 216, 255, 0.1), rgba(66, 153, 225, 0.1)); border: 1px solid rgba(100, 216, 255, 0.3); border-radius: 10px; padding: 12px; text-align: center; }
+        .stat-label { font-size: 0.8em; color: #a0aec0; margin-bottom: 4px; }
+        .stat-value { font-size: 1.3em; font-weight: bold; color: #64d8ff; }
+        .btn-group { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        button { flex: 1; min-width: 90px; padding: 10px 14px; border: none; border-radius: 8px; font-size: 0.9em; font-weight: bold; cursor: pointer; transition: all 0.3s ease; }
+        .btn-primary { background: linear-gradient(135deg, #4299e1, #3182ce); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(66, 153, 225, 0.4); }
+        .btn-secondary { background: linear-gradient(135deg, #48bb78, #38a169); color: white; }
+        .btn-secondary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(72, 187, 120, 0.4); }
+        .btn-warning { background: linear-gradient(135deg, #ed8936, #dd6b20); color: white; }
+        .btn-warning:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(237, 137, 54, 0.4); }
+        .btn-danger { background: linear-gradient(135deg, #f56565, #e53e3e); color: white; }
+        .btn-danger:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(245, 101, 101, 0.4); }
+        .history-panel { margin-top: 20px; max-height: 180px; overflow-y: auto; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 12px; }
+        .history-title { font-size: 1em; color: #64d8ff; margin-bottom: 8px; }
+        .history-item { background: rgba(255, 255, 255, 0.05); border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; font-size: 0.82em; }
+        .efficiency-bar { height: 8px; background: #2d3748; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+        .efficiency-fill { height: 100%; border-radius: 4px; transition: width 0.3s ease; }
+        .sediment-bar { height: 12px; background: #2d3748; border-radius: 6px; overflow: hidden; margin-top: 6px; border: 1px solid rgba(237, 137, 54, 0.3); }
+        .sediment-fill { height: 100%; border-radius: 6px; transition: width 0.5s ease; background: linear-gradient(90deg, #d69e2e, #c05621, #7b341e); }
+        .section-title { color: #64d8ff; font-size: 1.05em; font-weight: bold; margin: 18px 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid rgba(100, 216, 255, 0.2); }
+        .curve-canvas { width: 100%; height: 130px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; margin-top: 8px; }
+        .status-badge { display: inline-block; padding: 2px 7px; border-radius: 12px; font-size: 0.72em; font-weight: bold; margin-left: 5px; }
+        .badge-good { background: rgba(72, 187, 120, 0.3); color: #48bb78; }
+        .badge-warning { background: rgba(237, 137, 54, 0.3); color: #ed8936; }
+        .badge-danger { background: rgba(245, 101, 101, 0.3); color: #f56565; }
+        .info-text { font-size: 0.82em; color: #a0aec0; margin-top: 4px; line-height: 1.5; }
+        .optimal-highlight { color: #ffd700; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏛️ 古代水车灌溉模拟 <span style="font-size: 0.4em; color: #a0aec0;">v3.0 古代水利框架</span></h1>
+        <div class="main-content">
+            <div class="canvas-container">
+                <canvas id="simulationCanvas" width="900" height="600"></canvas>
+            </div>
+            <div class="control-panel">
+                <div class="section-title">⚙️ 控制参数</div>
+                <div class="control-group">
+                    <label>水车转速 (RPM) <span class="status-badge" id="speedStatus">正常</span></label>
+                    <input type="range" id="wheelSpeed" min="0" max="30" value="10" step="0.5">
+                    <div class="value-display" id="speedValue">10.0 RPM</div>
+                    <div class="info-text">临界转速: <span id="criticalSpeed">15</span> RPM | 最优转速: <span id="optimalSpeedDisplay" class="optimal-highlight">-</span></div>
+                </div>
+                <div class="control-group">
+                    <label>渠道宽度 (米)</label>
+                    <input type="range" id="channelWidth" min="0.5" max="4" value="1.5" step="0.1">
+                    <div class="value-display" id="widthValue">1.5 m</div>
+                </div>
+
+                <div class="section-title">📊 实时状态</div>
+                <div class="stats-panel">
+                    <div class="stat-card">
+                        <div class="stat-label">灌溉流量</div>
+                        <div class="stat-value" id="flowRate">0.000</div>
+                        <div class="stat-label" style="font-size: 0.7em; margin-top: 2px;">m³/s</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">系统效率</div>
+                        <div class="stat-value" id="efficiency">0%</div>
+                        <div class="efficiency-bar"><div class="efficiency-fill" id="efficiencyFill" style="width: 0%; background: linear-gradient(90deg, #f56565, #48bb78);"></div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">提水量</div>
+                        <div class="stat-value" id="waterLifted">0.0000</div>
+                        <div class="stat-label" style="font-size: 0.7em; margin-top: 2px;">m³/s</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">输出功率</div>
+                        <div class="stat-value" id="powerOutput">0.000</div>
+                        <div class="stat-label" style="font-size: 0.7em; margin-top: 2px;">kW</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">充水效率</div>
+                        <div class="stat-value" id="fillingEfficiency">100%</div>
+                        <div class="stat-label" style="font-size: 0.7em; margin-top: 2px;">转速相关</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">累计灌溉</div>
+                        <div class="stat-value" id="totalVolume">0</div>
+                        <div class="stat-label" style="font-size: 0.7em; margin-top: 2px;">m³</div>
+                    </div>
+                </div>
+
+                <div class="section-title">🏞️ 渠道状态</div>
+                <div class="stat-card" style="grid-column: 1 / -1;">
+                    <div class="stat-label">泥沙淤积: <span id="sedimentSeverity">清洁</span></div>
+                    <div class="stat-value" id="sedimentThickness">0.00 m</div>
+                    <div class="sediment-bar"><div class="sediment-fill" id="sedimentFill" style="width: 0%;"></div></div>
+                    <div class="info-text" style="margin-top: 6px;">有效水深: <span id="effectiveDepth">0.80</span> m | 曼宁系数: <span id="manningN">0.030</span></div>
+                </div>
+
+                <div class="section-title">📈 转速-流量特性曲线</div>
+                <canvas id="characteristicCanvas" class="curve-canvas" width="350" height="160"></canvas>
+                <div class="info-text" style="margin-top: 4px;">
+                    <span style="color: #48bb78;">━</span> 流量 &nbsp;
+                    <span style="color: #ffd700;">╌</span> 效率 &nbsp;
+                    <span style="color: #f56565;">╌</span> 最优转速
+                </div>
+
+                <div class="section-title">� 时序流量</div>
+                <canvas id="curveCanvas" class="curve-canvas" width="350" height="130"></canvas>
+                <div class="info-text" style="margin-top: 4px;">
+                    数据点: <span id="dataPoints">0</span> | 平均: <span id="avgFlow">0.000</span> m³/s
+                </div>
+
+                <div class="section-title">🎮 操作</div>
+                <div class="btn-group">
+                    <button class="btn-primary" id="snapshotBtn">📸 快照</button>
+                    <button class="btn-secondary" id="saveCurveBtn">� 存曲线</button>
+                </div>
+                <div class="btn-group">
+                    <button class="btn-warning" id="clearSedimentBtn">🧹 清淤</button>
+                    <button class="btn-danger" id="newSessionBtn">🔄 新会话</button>
+                </div>
+                <div class="btn-group">
+                    <button class="btn-secondary" id="showCurveBtn">📊 分析</button>
+                    <button class="btn-primary" id="sessionsBtn">📁 会话</button>
+                    <button class="btn-secondary" id="historyBtn">📜 历史</button>
+                </div>
+
+                <div class="section-title">⏱️ 运行统计</div>
+                <div class="info-text">
+                    运行时长: <span id="runHours">0.00</span> h | 会话: <span id="sessionId">-</span> | 序号: <span id="sequenceNum">0</span>
+                </div>
+
+                <div class="history-panel" id="historyPanel">
+                    <div class="history-title">� 灌溉快照</div>
+                    <div id="historyList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="simulation.js"></script>
+</body>
+</html>
